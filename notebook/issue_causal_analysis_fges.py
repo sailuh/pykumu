@@ -93,7 +93,7 @@
 
 # ## 2. Introduction
 
-# In[ ]:
+# In[73]:
 
 
 # Start the JVM and load tetrad-current.jar, then import all required packages.
@@ -117,8 +117,16 @@ _repo_root = os.path.abspath(os.path.join(os.getcwd(), '..'))
 if _repo_root not in sys.path:
     sys.path.insert(0, _repo_root)
 
+conf_path = "../conf/openssl.yml"
+tools_path = "../tools.yml"
+
+with open(conf_path, "r") as f:
+    conf = yaml.safe_load(f)
+with open(tools_path, "r") as f:
+    tools = yaml.safe_load(f)
+
 from api import tetrad
-tetrad.tetrad_jvm_start("resources/tetrad-current.jar")
+tetrad.tetrad_jvm_start(tools["tetrad"])
 from api import data, score, bootstrapping, algorithm, graph, knowledge, independence
 
 py_output_dir = "pykumu_outputs"
@@ -132,21 +140,21 @@ os.makedirs(py_output_dir, exist_ok=True)
 # 
 # Use the configuration file to specify the necessary data inputs and causal model parameters for a given project. 
 
-# In[ ]:
+# In[74]:
 
 
 # dt = pd.read_csv("~/causal_tse/causal_modelling/1_openssl_social_smells_timeline.csv")
 
-with open("../conf/openssl.yml", 'r') as file:
-    conf = yaml.safe_load(file)
-
-data_filepath = conf['project']["data_filepath"]
+data_filepath = conf["project"]["data_filepath"]
+knowledge_filepath = conf["project"]["knowledge_filepath"]
+search = conf["search"]
+markov_alpha = conf["markov_check"]["alpha"]
 data_filepath
 
 
 # The following is a sample of the data that will be used for causal analysis:
 
-# In[ ]:
+# In[75]:
 
 
 #dt = pd.read_csv("resources/null_variable_dt.csv")
@@ -165,7 +173,7 @@ dt.head()
 # We concatenate the last two digits of the year with the last four digits of the cve_id and convert into an integer. (E.g. 2006 and CVE ID XXX4339 becomes 06339).
 # 
 
-# In[ ]:
+# In[76]:
 
 
 if 'cve_id' in dt.columns:
@@ -176,7 +184,7 @@ else:
     print("Skipped cve_id transformation (column missing or already numeric).")
 
 
-# In[ ]:
+# In[77]:
 
 
 dt.head()
@@ -184,7 +192,7 @@ dt.head()
 
 # Second, commit interval is transformed into `activity_0` and `activity_2` if the commit hash is missing or available respectively:
 
-# In[ ]:
+# In[78]:
 
 
 if 'commit_interval' in dt.columns:
@@ -202,7 +210,7 @@ else:
 dt.to_csv(os.path.join(py_output_dir, "feature_engineering.csv"), index=False)
 
 
-# In[ ]:
+# In[79]:
 
 
 dt.head()
@@ -213,36 +221,22 @@ dt.head()
 # A number of feature names are also shortened, so their visual representation do not take too much screen space:
 # 
 
-# In[ ]:
+# In[80]:
 
 
-rename_map = {
-    "start_day": "start",
-    "missing_links": "mis_link",
-    "radio_silence": "silence",
-    "code_only_devs": "code_dev",
-    "code_files": "file",
-    "ml_only_devs": "mail_dev",
-    "ml_threads": "thread",
-    "n_commits": "commit",
-    "sum_churn": "churn"
-}
+rename_map = conf["columns"]["rename"]
 
 cols_to_rename = {k: v for k, v in rename_map.items() if k in dt.columns}
 if cols_to_rename:
     dt = dt.rename(columns=cols_to_rename)
-    expected_cols = ["cve_id", "activity_0", "activity_2", "start", "org_silo",
-                     "mis_link", "silence", "code_dev", "file", "mail_dev",
-                     "thread", "commit", "churn"]
-    available_cols = [c for c in expected_cols if c in dt.columns]
-    dt = dt[available_cols]
+    print(f"Renamed columns: {cols_to_rename}")
 else:
     print("Skipped feature renaming (columns already renamed or missing).")
 
 dt.to_csv(os.path.join(py_output_dir, "feature_renaming.csv"), index=False)
 
 
-# In[ ]:
+# In[81]:
 
 
 dt.head()
@@ -252,7 +246,7 @@ dt.head()
 # 
 # We decided to remove rows from the dataset for which the mailing list data source is missing (i.e. 2000-2001).
 
-# In[ ]:
+# In[82]:
 
 
 if 'start' in dt.columns:
@@ -268,7 +262,7 @@ else:
     print("Skipped start parsing (column missing).")
 
 
-# In[ ]:
+# In[83]:
 
 
 dt.head()
@@ -276,7 +270,7 @@ dt.head()
 
 # With respect to data missing due to inactivity during a given time period, any measures of features (counts) related to commits should all be 0.
 
-# In[ ]:
+# In[84]:
 
 
 if dt.isna().any().any():
@@ -288,7 +282,7 @@ else:
 dt.to_csv(os.path.join(py_output_dir, "missing_data_handling.csv"), index=False)
 
 
-# In[ ]:
+# In[85]:
 
 
 dt.head()
@@ -298,7 +292,7 @@ dt.head()
 # 
 # To use start in causal analysis, we convert it to a unix timestamp. 
 
-# In[ ]:
+# In[86]:
 
 
 # start is already Unix-timestamp from the Missing Data Handling cell.
@@ -306,7 +300,7 @@ dt.head()
 print("start already in Unix seconds.")
 
 
-# In[ ]:
+# In[87]:
 
 
 dt.head()
@@ -314,11 +308,10 @@ dt.head()
 
 # ### 1-Time Lag Features
 
-# In[ ]:
+# In[88]:
 
 
-lag_cols = ["org_silo", "mis_link", "silence", "code_dev", "file",
-            "mail_dev", "thread", "commit", "churn"]
+lag_cols = conf["columns"]["lag"]
 
 def add_time_lag(cve_table):
     if len(cve_table) < 2:
@@ -332,25 +325,27 @@ def add_time_lag(cve_table):
         return pd.concat([current, future], axis=1)
 
 
-# In[ ]:
+# In[89]:
 
 
-if 'cve_id' in dt.columns and not any(c.endswith('2') for c in dt.columns if c not in ['activity_2']):
-    # Iterate groups explicitly so the cve_id column is preserved on each
-    # sub-DataFrame passed to add_time_lag. Newer pandas excludes the grouping
-    # column from what groupby.apply() passes through, which silently drops it.
-    sorted_dt = dt.sort_values(["cve_id", "start"])
-    pieces = [add_time_lag(grp.copy()) for _, grp in sorted_dt.groupby("cve_id", sort=False)]
-    lag_dt = pd.concat(pieces, ignore_index=True)
+group_col = conf["columns"]["group"]
+lag_cols = [c for c in lag_cols if c in dt.columns]
+if not any(c + "2" in dt.columns for c in lag_cols):
+    if group_col and group_col in dt.columns:
+        # one timeline per group (e.g. per CVE)
+        sorted_dt = dt.sort_values([group_col, "start"])
+        pieces = [add_time_lag(grp.copy()) for _, grp in sorted_dt.groupby(group_col, sort=False)]
+        lag_dt = pd.concat(pieces, ignore_index=True)
+    else:
+        # the whole table is one timeline
+        lag_dt = add_time_lag(dt.sort_values("start").copy())
     print("Applied time lag features.")
 else:
     lag_dt = dt.copy()
-    print("Skipped time lag (lag columns already present or cve_id missing).")
-
-lag_dt.to_csv(os.path.join(py_output_dir, "time_lag_features.csv"), index=False)
+    print("Skipped time lag (lag columns already present).")
 
 
-# In[ ]:
+# In[90]:
 
 
 lag_dt.columns
@@ -360,14 +355,16 @@ lag_dt.columns
 # 
 # We deleted CVEs (their associated rows) with 7 or fewer time periods.
 
-# In[ ]:
+# In[91]:
 
+
+max_short = conf["columns"]["max_short_periods"]
 
 if 'cve_id' in lag_dt.columns:
     short_cves = (lag_dt.groupby("cve_id").size()
                   .reset_index(name="n_rows")
                   .sort_values("n_rows")
-                  .query("n_rows <= 7"))
+                  .query("n_rows <= @max_short"))
     print("Identified short CVEs:")
     print(short_cves)
 else:
@@ -377,7 +374,7 @@ else:
 short_cves.to_csv(os.path.join(py_output_dir, "short_cves.csv"), index=False)
 
 
-# In[ ]:
+# In[92]:
 
 
 if 'cve_id' in lag_dt.columns and len(short_cves) > 0:
@@ -390,13 +387,10 @@ else:
 
 # ## Addressing Determinism and High Intercorrelation Among Features
 
-# In[ ]:
+# In[93]:
 
 
-cor_cols = ["org_silo", "mis_link", "silence", "code_dev", "file",
-            "mail_dev", "thread", "commit", "churn",
-            "org_silo2", "mis_link2", "silence2", "code_dev2", "file2",
-            "mail_dev2", "thread2", "commit2", "churn2"]
+cor_cols = lag_cols + [c + "2" for c in lag_cols]
 
 available_cor_cols = [c for c in cor_cols if c in lag_dt.columns]
 if available_cor_cols:
@@ -412,23 +406,18 @@ cor_matrix.to_csv(os.path.join(py_output_dir, "correlation_matrix.csv"), index=F
 
 # Due to high correlation, we perform 6 feature deletions (activity_0, activity_2, org_silo, org_silo2):
 
-# In[ ]:
+# In[94]:
 
 
-keep_cols = ["cve_id", "start", "mis_link", "silence", "code_dev", "file",
-             "mail_dev", "thread", "commit", "churn",
-             "mis_link2", "silence2", "code_dev2", "file2",
-             "mail_dev2", "thread2", "commit2", "churn2"]
-
-available_keep = [c for c in keep_cols if c in lag_dt.columns]
-if 'org_silo' in lag_dt.columns or 'activity_0' in lag_dt.columns:
-    lag_dt = lag_dt[available_keep]
+drop_cols = conf["columns"]["drop"]
+if any(c in lag_dt.columns for c in drop_cols):
+    lag_dt = lag_dt.drop(columns=drop_cols, errors="ignore")
     print("Applied feature deletion (removed correlated columns).")
 else:
     print("Skipped feature deletion (columns already removed).")
 
 
-# In[ ]:
+# In[95]:
 
 
 lag_dt.head()
@@ -467,14 +456,17 @@ def npn(data):
         result[col] = result[col] / s
     return result
 
-if 'cve_id' in lag_dt.columns:
-    lag_dt = pd.concat([lag_dt[["cve_id", "start"]],
-                        npn(lag_dt.iloc[:, 2:])], axis=1)
-    print("Applied non-paranormal transformation.")
-    lag_dt.head()
-else:
-    print("Skipped non-paranormal transformation (data already transformed).")
-    lag_dt.head()
+id_cols = [c for c in ["cve_id", "start"] if c in lag_dt.columns]
+
+text_cols = [c for c in lag_dt.select_dtypes(exclude="number").columns if c not in id_cols]
+if text_cols:
+    raise ValueError(f"These columns are not numbers: {text_cols}. "
+                     "Add them to columns: drop in your config file.")
+
+value_cols = [c for c in lag_dt.columns if c not in id_cols]
+lag_dt = pd.concat([lag_dt[id_cols].reset_index(drop=True),
+                    npn(lag_dt[value_cols]).reset_index(drop=True)], axis=1)
+print("Applied non-paranormal transformation.")
 
 lag_dt.to_csv(os.path.join(py_output_dir, "npn_transformed.csv"), index=False)
 
@@ -511,10 +503,7 @@ if binarize_cve_id is not None:
 
 
 if binarize_cve_id is not None:
-    lag_dt = lag_dt[["start", "mis_link", "silence", "code_dev", "file",
-                    "mail_dev", "thread", "commit", "churn",
-                    "mis_link2", "silence2", "code_dev2", "file2",
-                    "mail_dev2", "thread2", "commit2", "churn2"]].reset_index(drop=True)
+    lag_dt = lag_dt[[c for c in lag_dt.columns if c != "cve_id"]].reset_index(drop=True)
     binarized_lag_dt = pd.concat([lag_dt, binarize_cve_id.drop(columns="id")], axis=1)
     print("Applied cve_id removal and binary column concatenation.")
 else:
@@ -553,7 +542,8 @@ if not any(c.startswith("nv-") for c in lag_dt.columns):
     nv_lag_dt = nv_lag_dt.apply(lambda col: pd.Series(rng.permutation(col.values)))
     nv_lag_dt = pd.concat([binarized_lag_dt, nv_lag_dt], axis=1)
     print("Applied null variable features.")
-    nv_lag_dt[["silence", "nv-silence"]].head()
+    first = binarized_lag_dt.columns[0]
+    nv_lag_dt[[first, "nv-" + first]].head()
 else:
     nv_lag_dt = lag_dt.copy()
     print("Skipped null feature creation (nv- columns already present).")
@@ -626,9 +616,9 @@ if eval_fges:
     filepath = os.path.join(output_folder_path, filename + "_graph.json")
 
     state = data.transform_pandasdf_to_tetrad_boxdataset(nv_lag_dt)
-    sem_bic = score.use_sem_bic(state["params"], penalty_discount=2, sem_bic_structure_prior=0, sem_bic_rule=1)
-    bootstrapping.bootstrapping(state["params"], number_resampling=10,
-                                    percent_resample_size=90, seed=32,
+    sem_bic = score.use_sem_bic(state["params"], penalty_discount=search["penalty_discount"], sem_bic_structure_prior=0, sem_bic_rule=1)
+    bootstrapping.bootstrapping(state["params"], number_resampling=search["number_resampling"],
+                                    percent_resample_size=search["fges_percent_resample_size"], seed=search["seed"],
                                     add_original_dataset=True, resampling_with_replacement=True,
                                     resampling_ensemble=1)
 
@@ -752,7 +742,7 @@ with open(os.path.join(py_output_dir, "pnef_1.txt"), "w") as f:
 
 
 #knowledge_file_path = os.path.expanduser("~/Downloads/knowledge_2.txt")
-knowledge_file_path = ("resources/knowledge_box.txt")  
+knowledge_file_path = knowledge_filepath 
 
 
 # ### Causal Search
@@ -781,9 +771,9 @@ if eval_fges_domain:
 
     state = data.transform_pandasdf_to_tetrad_boxdataset(binarized_lag_dt)
     state["knowledge"] = knowledge.parse_knowledge_txt(knowledge_file_path)
-    sem_bic = score.use_sem_bic(state["params"], penalty_discount=2, sem_bic_structure_prior=0, sem_bic_rule=1)
-    bootstrapping.bootstrapping(state["params"], number_resampling=10,
-                                    percent_resample_size=90, seed=32,
+    sem_bic = score.use_sem_bic(state["params"], penalty_discount=search["penalty_discount"], sem_bic_structure_prior=0, sem_bic_rule=1)
+    bootstrapping.bootstrapping(state["params"], number_resampling=search["number_resampling"],
+                                percent_resample_size=search["fges_percent_resample_size"], seed=search["seed"],
                                     add_original_dataset=True, resampling_with_replacement=True,
                                     resampling_ensemble=1)
 
@@ -825,7 +815,7 @@ if eval_fges_domain:
 # In[ ]:
 
 
-test = independence.use_fisher_z(state["params"], alpha=0.01)
+test = independence.use_fisher_z(state["params"], alpha=markov_alpha)
 mc = graph.markov_check(state["data"], state["params"], test, result["graph"])
 display(pd.Series(mc["summary"], name="value").to_frame())
 mc["results"].head()
@@ -983,9 +973,7 @@ vis_igraph(nodes_n, edges, "causal_graph/fges_causal_graph_full.html")
 # In[ ]:
 
 
-nodes_of_interest = ["silence", "silence2", "mis_link", "mis_link2",
-                     "code_dev", "code_dev2", "churn", "churn2",
-                     "commit", "commit2"]
+nodes_of_interest = conf["graph"]["nodes_of_interest"]
 edges_n = edges[edges['from'].isin(nodes_of_interest) & edges['to'].isin(nodes_of_interest)].copy()
 nodes_n = nodes[nodes['node'].isin(set(edges_n['from']) | set(edges_n['to']))].copy()
 

@@ -10,7 +10,7 @@ search:
   boss_percent_resample_size: 100
 
 markov_check:
-  alpha: 0.0
+  alpha: 0.01
    
 columns:
   # Short names for Kaiaulu's long column names (keeps graph labels readable)
@@ -28,7 +28,7 @@ columns:
   lag: [org_silo, mis_link, silence, code_dev, file, mail_dev, thread, commit, churn]
 
   # Highly correlated columns removed before the search
-  drop: [activity_0, activity_2, org_silo, org_silo2]
+  drop: [activity_0, activity_2, org_silo, org_silo2, commit_interval]
   # CVEs with this many time periods or fewer are removed
   max_short_periods: 7
     # Column that splits the data into separate timelines (one per CVE); leave empty if there is only one timeline
