@@ -25,6 +25,7 @@ dev = [
     "pdoc",
     "jupyterlab",
     "ipykernel",
+    "matplotlib",
 ]
 
 [project.urls]
@@ -34,3 +35,6 @@ Issues = "https://github.com/sailuh/pykumu/issues"
 
 [tool.setuptools.packages.find]
 include = ["api*"]
+
+[tool.pytest.ini_options]
+addopts = "-p no:faulthandler"

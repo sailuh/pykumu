@@ -1,0 +1,10 @@
+/knowledge
+addtemporal
+
+1 start
+2 message_count share_positive share_negative radio_silence_count
+3 message_count2 share_positive2 share_negative2 radio_silence_count2
+
+forbiddirect
+
+requiredirect
