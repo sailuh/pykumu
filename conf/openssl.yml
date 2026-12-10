@@ -4,6 +4,10 @@ project:
 
 search:
   penalty_discount: 2
+  number_resampling: 10
+  seed: 32
+  fges_percent_resample_size: 90
+  boss_percent_resample_size: 100
 
 markov_check:
   alpha: 0.01
@@ -33,3 +37,5 @@ columns:
 graph:
   # Variables shown in the subgraph
   nodes_of_interest: [silence, silence2, mis_link, mis_link2, code_dev, code_dev2, churn, churn2, commit, commit2]
+  node_colors: {silence: 4, mis_link: 2, code_dev: 6, churn: 7, commit: 8}
+  prefix_colors: {b_: 0}
