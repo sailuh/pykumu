@@ -18,6 +18,8 @@ wrappers around Tetrad's Java classes:
 - `api.knowledge` -- load domain knowledge constraints
 - `api.algorithm` -- run causal search algorithms (FGES, BOSS)
 - `api.graph` -- serialize, parse and inspect Tetrad graphs (cycles, bidirectional edges, Markov check)
+- `api.transform` -- prepare the table before search (time lag, non-paranormal transformation)
+- `api.visualize` -- draw the causal graph and the Markov check p-value histogram
 
 ## Usage
 
@@ -44,4 +46,6 @@ __all__ = [
     "knowledge",
     "score",
     "independence",
+    "transform",
+    "visualize", 
 ]

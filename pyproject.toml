@@ -17,6 +17,12 @@ dependencies = [
     "pandas",
     "JPype1",
     "docopt",
+    "scipy",
+    "pyyaml",
+    "igraph",
+    "pyvis",
+    "matplotlib",
+    "ipython",
 ]
 
 [project.optional-dependencies]
@@ -25,7 +31,6 @@ dev = [
     "pdoc",
     "jupyterlab",
     "ipykernel",
-    "matplotlib",
 ]
 
 [project.urls]
@@ -38,3 +43,4 @@ include = ["api*"]
 
 [tool.pytest.ini_options]
 addopts = "-p no:faulthandler"
+pythonpath = ["."]
