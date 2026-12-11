@@ -1,0 +1,41 @@
+project:
+  data_filepath: resources/1_openssl_social_smells_timeline.csv
+  knowledge_filepath: resources/knowledge_box.txt
+
+search:
+  penalty_discount: 2
+  number_resampling: 10
+  seed: 32
+  fges_percent_resample_size: 90
+  boss_percent_resample_size: 100
+
+markov_check:
+  alpha: 0.01
+   
+columns:
+  # Short names for Kaiaulu's long column names (keeps graph labels readable)
+  rename:
+    start_day: start
+    missing_links: mis_link
+    radio_silence: silence
+    code_only_devs: code_dev
+    code_files: file
+    ml_only_devs: mail_dev
+    ml_threads: thread
+    n_commits: commit
+    sum_churn: churn
+  # Columns that get a next-period copy (named with a "2" at the end)
+  lag: [org_silo, mis_link, silence, code_dev, file, mail_dev, thread, commit, churn]
+
+  # Highly correlated columns removed before the search
+  drop: [activity_0, activity_2, org_silo, org_silo2, commit_interval]
+  # CVEs with this many time periods or fewer are removed
+  max_short_periods: 7
+    # Column that splits the data into separate timelines (one per CVE); leave empty if there is only one timeline
+  group: cve_id
+
+graph:
+  # Variables shown in the subgraph
+  nodes_of_interest: [silence, silence2, mis_link, mis_link2, code_dev, code_dev2, churn, churn2, commit, commit2]
+  node_colors: {silence: 4, mis_link: 2, code_dev: 6, churn: 7, commit: 8}
+  prefix_colors: {b_: 0}
