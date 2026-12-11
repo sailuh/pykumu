@@ -32,5 +32,5 @@ graph:
   # Variables shown in the subgraph
   nodes_of_interest: [message_count, message_count2, share_positive, share_positive2,
                       share_negative, share_negative2, radio_silence_count, radio_silence_count2]
-    node_colors: {}
-    prefix_colors: {}
+  node_colors: {}
+  prefix_colors: {}
